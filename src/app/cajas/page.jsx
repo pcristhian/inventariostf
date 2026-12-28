@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -20,7 +20,7 @@ const DISTRIBUCION = [
     { id: 5, nombre: 'Dist 5', href: '/distribucion/5', color: 'from-red-600 to-red-700', icon: '🚚' },
 ]
 
-export default function CajasMenuPage() {
+function CajasMenuContent() {
     const supabase = createClient()
     const router = useRouter()
     const searchParams = useSearchParams()
@@ -317,5 +317,17 @@ export default function CajasMenuPage() {
                 )}
             </AnimatePresence>
         </div>
+    )
+}
+
+export default function CajasMenuPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center">
+                <p className="text-gray-500">Cargando...</p>
+            </div>
+        }>
+            <CajasMenuContent />
+        </Suspense>
     )
 }

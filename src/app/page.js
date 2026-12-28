@@ -1,62 +1,35 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
-import LogoutButton from './logout-button'
 
 export const dynamic = 'force-dynamic'
-
-const MODULOS = [
-  {
-    id: 'mayor',
-    nombre: 'Caja Mayor',
-    descripcion: 'Tarjetas, chips y recargas por mayor',
-    href: '/caja/mayor',
-    icono: '📦',
-  },
-  {
-    id: 'menor',
-    nombre: 'Caja Menor',
-    descripcion: 'Ventas por menor',
-    href: '/caja/menor',
-    icono: '🛒',
-  },
-]
 
 export default async function HomePage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
+  // Sin sesión → login
   if (!user) redirect('/login')
 
-  return (
-    <main className="min-h-screen p-6">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Panel de Cajas</h1>
-            <p className="text-gray-600 text-sm">Sesión: {user.email}</p>
-          </div>
-          <LogoutButton />
-        </div>
+  // Buscar rol en usuarios_sistema
+  const { data: usuario } = await supabase
+    .from('usuarios_sistema')
+    .select('rol')
+    .eq('user_id', user.id)
+    .maybeSingle()
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {MODULOS.map((mod) => (
-            <Link
-              key={mod.id}
-              href={mod.href}
-              className="block p-6 border rounded-lg hover:border-black transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-3xl">{mod.icono}</span>
-                <div>
-                  <h2 className="text-lg font-semibold">{mod.nombre}</h2>
-                  <p className="text-sm text-gray-600">{mod.descripcion}</p>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </main>
-  )
+  // Sin rol asignado → cerrar sesión y al login
+  if (!usuario) {
+    await supabase.auth.signOut()
+    redirect('/login')
+  }
+
+  // Redirigir según rol
+  // admin → /cajas (menú con todos los módulos)
+  // caja  → /cajas (menú con cajas visibles, módulos atenuados)
+  // Si en el futuro querés que admin vaya a otro lado, cambiá acá:
+  if (usuario.rol === 'admin') {
+    redirect('/cajas')
+  }
+
+  redirect('/cajas')
 }
