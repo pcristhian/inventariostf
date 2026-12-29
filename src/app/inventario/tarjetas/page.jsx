@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { useInventarioTarjetas } from './hooks/useInventarioTarjetas'
@@ -21,7 +21,7 @@ const ORDEN_TARJETAS = [
 
 export default function InventarioTarjetasPage() {
     const supabase = createClient()
-    const [fecha, setFecha] = useState(hoyBolivia())
+    const hoy = hoyBolivia()
     const [modalStock, setModalStock] = useState(false)
     const [modalCompras, setModalCompras] = useState(false)
     const [transitoLocales, setTransitoLocales] = useState({})
@@ -34,38 +34,23 @@ export default function InventarioTarjetasPage() {
     const {
         catalogo,
         stockPorCaja,
+        saldoFinalCajas,
         stockInicialAlmacen,
         compras,
         ventasTotales,
-        salidasCajas,
         salidasDistribucion,
         transito,
         totalAlmacen,
         columnasTransito,
         loading,
         ultimaActualizacion,
-        recargar,
-    } = useInventarioTarjetas(fecha)
+    } = useInventarioTarjetas()
 
-    useEffect(() => {
-        setTransitoLocales({ ...transito })
-    }, [transito])
-
-    useEffect(() => {
-        setAlmacenLocales({ ...totalAlmacen })
-    }, [totalAlmacen])
-
-    useEffect(() => {
-        setComprasLocales({ ...compras })
-    }, [compras])
-
-    useEffect(() => {
-        setStockInicialLocales({ ...stockInicialAlmacen })
-    }, [stockInicialAlmacen])
-
-    useEffect(() => {
-        setColumnasTransitoLocales(columnasTransito)
-    }, [columnasTransito])
+    useEffect(() => { setTransitoLocales({ ...transito }) }, [transito])
+    useEffect(() => { setAlmacenLocales({ ...totalAlmacen }) }, [totalAlmacen])
+    useEffect(() => { setComprasLocales({ ...compras }) }, [compras])
+    useEffect(() => { setStockInicialLocales({ ...stockInicialAlmacen }) }, [stockInicialAlmacen])
+    useEffect(() => { setColumnasTransitoLocales(columnasTransito) }, [columnasTransito])
 
     const onColumnaRenombrada = useCallback((colKey, nuevoNombre) => {
         setColumnasTransitoLocales(prev =>
@@ -77,16 +62,15 @@ export default function InventarioTarjetasPage() {
         return catalogo
             .map(c => {
                 const st = stockPorCaja[c.codigo] || {}
-                const caja1 = Number(st[1] || 0)
-                const caja2 = Number(st[2] || 0)
-                const caja3 = Number(st[3] || 0)
-                const caja4 = Number(st[4] || 0)
+                const saldo = saldoFinalCajas[c.codigo] || {}
+                const caja1 = Number(saldo[1] ?? st[1] ?? 0)
+                const caja2 = Number(saldo[2] ?? st[2] ?? 0)
+                const caja3 = Number(saldo[3] ?? st[3] ?? 0)
+                const caja4 = Number(saldo[4] ?? st[4] ?? 0)
 
                 const inicialAlm = Number(stockInicialLocales[c.codigo] || 0)
-
                 const comprasPorFecha = comprasLocales[c.codigo] || {}
                 const comprasC = Object.values(comprasPorFecha).reduce((s, v) => s + Number(v || 0), 0)
-
                 const ventasC = Number(ventasTotales[c.codigo] || 0)
                 const salidasDistC = Number(salidasDistribucion[c.codigo] || 0)
 
@@ -123,7 +107,7 @@ export default function InventarioTarjetasPage() {
                 const ib = ORDEN_TARJETAS.indexOf(b.corte)
                 return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib)
             })
-    }, [catalogo, stockPorCaja, stockInicialLocales, comprasLocales, ventasTotales, salidasDistribucion, transitoLocales, almacenLocales, columnasTransitoLocales])
+    }, [catalogo, stockPorCaja, saldoFinalCajas, stockInicialLocales, comprasLocales, ventasTotales, salidasDistribucion, transitoLocales, almacenLocales, columnasTransitoLocales])
 
     const horaActualizacion = useMemo(() => formatHoraBolivia(ultimaActualizacion), [ultimaActualizacion])
 
@@ -139,18 +123,18 @@ export default function InventarioTarjetasPage() {
                     .from('transito_distribucion')
                     .delete()
                     .eq('codigo', codigo)
-                    .eq('fecha', fecha)
+                    .eq('fecha', hoy)
                     .eq('columna', colKey)
             } else {
                 await supabase
                     .from('transito_distribucion')
                     .upsert(
-                        { codigo, fecha, columna: colKey, cantidad, nombre_columna: colKey },
+                        { codigo, fecha: hoy, columna: colKey, cantidad, nombre_columna: colKey },
                         { onConflict: 'codigo,fecha,columna' }
                     )
             }
         })
-    }, [fecha, supabase, debounce])
+    }, [hoy, supabase, debounce])
 
     const guardarTotalAlmacen = useCallback((codigo, valor) => {
         setAlmacenLocales(prev => ({ ...prev, [codigo]: valor }))
@@ -159,11 +143,11 @@ export default function InventarioTarjetasPage() {
             await supabase
                 .from('total_almacen')
                 .upsert(
-                    { codigo, fecha, cantidad },
+                    { codigo, fecha: hoy, cantidad },
                     { onConflict: 'codigo,fecha' }
                 )
         })
-    }, [fecha, supabase, debounce])
+    }, [hoy, supabase, debounce])
 
     const onCompraGuardada = useCallback((codigo, fechaCol, cantidad) => {
         setComprasLocales(prev => ({
@@ -181,9 +165,8 @@ export default function InventarioTarjetasPage() {
     const abrirCompras = useCallback(() => setModalCompras(true), [])
     const cerrarCompras = useCallback(() => setModalCompras(false), [])
 
-    // ── Navegación con flechas en inputs de tránsito y almacén ──
     const numColumnasTransito = columnasTransitoLocales.length
-    const totalColumnasInputs = numColumnasTransito + 1 // tránsito + almacén
+    const totalColumnasInputs = numColumnasTransito + 1
 
     const handleKeyDownInput = useCallback((e, filaIdx, colIdx) => {
         const esEnter = e.key === 'Enter'
@@ -227,7 +210,7 @@ export default function InventarioTarjetasPage() {
                         </Link>
                         <div>
                             <h1 className="text-lg font-bold text-slate-900">Inventario de Tarjetas</h1>
-                            <p className="text-xs text-slate-500">Encargado: Cristhian Condori Poma · Fecha: {fecha}</p>
+                            <p className="text-xs text-slate-500">Encargado: Cristhian Condori Poma</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -262,15 +245,6 @@ export default function InventarioTarjetasPage() {
                         >
                             Compras
                         </motion.button>
-                        <motion.input
-                            initial={{ opacity: 0, y: -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.35 }}
-                            type="date"
-                            value={fecha}
-                            onChange={(e) => setFecha(e.target.value)}
-                            className="h-[40px] border-2 border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                        />
                     </div>
                 </div>
             </motion.div>
@@ -289,30 +263,14 @@ export default function InventarioTarjetasPage() {
                             <table className="w-full text-sm border-collapse">
                                 <thead className="sticky top-0 z-30">
                                     <tr className="bg-gradient-to-r from-blue-700 via-blue-800 to-indigo-800 text-white h-[41px]">
-                                        <th rowSpan={2} className="px-2 py-2 text-center w-20 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            CORTE
-                                        </th>
-                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            CANT. SISTEMA
-                                        </th>
-                                        <th colSpan={4} className="px-2 py-1.5 text-center font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            SALDO ACTUAL / FINAL
-                                        </th>
-                                        <th colSpan={columnasTransitoLocales.length} className="px-2 py-1.5 text-center font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            TRÁNSITO / DISTRIBUCIÓN
-                                        </th>
-                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            TOTAL CUADERNOS
-                                        </th>
-                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            TOTAL ALMACÉN
-                                        </th>
-                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            TOTAL
-                                        </th>
-                                        <th rowSpan={2} className="px-2 py-2 text-center w-16 font-bold text-xs sticky top-0 z-30 bg-blue-800 h-[41px]">
-                                            OBS
-                                        </th>
+                                        <th rowSpan={2} className="px-2 py-2 text-center w-20 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">CORTE</th>
+                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">CANT. SISTEMA</th>
+                                        <th colSpan={4} className="px-2 py-1.5 text-center font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">SALDO ACTUAL / FINAL</th>
+                                        <th colSpan={columnasTransitoLocales.length} className="px-2 py-1.5 text-center font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">TRÁNSITO / DISTRIBUCIÓN</th>
+                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">TOTAL CUADERNOS</th>
+                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">TOTAL ALMACÉN</th>
+                                        <th rowSpan={2} className="px-2 py-2 text-center w-24 font-bold text-xs border-r border-blue-600 sticky top-0 z-30 bg-blue-800 h-[41px]">TOTAL</th>
+                                        <th rowSpan={2} className="px-2 py-2 text-center w-16 font-bold text-xs sticky top-0 z-30 bg-blue-800 h-[41px]">OBS</th>
                                     </tr>
                                     <tr className="bg-blue-800 text-white">
                                         <th className="px-2 py-1.5 text-center w-20 font-bold text-[11px] border-r border-blue-600 sticky top-[41px] z-30 bg-blue-800 h-[32px]">Caja 1</th>
@@ -331,10 +289,10 @@ export default function InventarioTarjetasPage() {
                                         <tr key={f.codigo} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
                                             <td className="px-2 py-1.5 text-center font-mono font-bold text-slate-900 border-r border-slate-200">{f.corte}</td>
                                             <td className="px-2 py-1.5 text-center font-semibold text-slate-700 border-r border-slate-200">{f.cantidadSistema}</td>
-                                            <td className="px-2 py-1.5 text-center font-bold text-blue-700 border-r border-slate-200">{f.caja1}</td>
-                                            <td className="px-2 py-1.5 text-center font-bold text-amber-700 border-r border-slate-200">{f.caja2}</td>
-                                            <td className="px-2 py-1.5 text-center font-bold text-indigo-700 border-r border-slate-200">{f.caja3}</td>
-                                            <td className="px-2 py-1.5 text-center font-bold text-orange-700 border-r border-slate-200">{f.caja4}</td>
+                                            <td className={`px-2 py-1.5 text-center font-bold border-r border-slate-200 ${f.caja1 < 0 ? 'text-red-700 bg-red-50' : 'text-blue-700'}`}>{f.caja1}</td>
+                                            <td className={`px-2 py-1.5 text-center font-bold border-r border-slate-200 ${f.caja2 < 0 ? 'text-red-700 bg-red-50' : 'text-amber-700'}`}>{f.caja2}</td>
+                                            <td className={`px-2 py-1.5 text-center font-bold border-r border-slate-200 ${f.caja3 < 0 ? 'text-red-700 bg-red-50' : 'text-indigo-700'}`}>{f.caja3}</td>
+                                            <td className={`px-2 py-1.5 text-center font-bold border-r border-slate-200 ${f.caja4 < 0 ? 'text-red-700 bg-red-50' : 'text-orange-700'}`}>{f.caja4}</td>
                                             {columnasTransitoLocales.map((col, colIdx) => (
                                                 <td key={col.key} className="px-1.5 py-1 border-r border-slate-200">
                                                     <input
@@ -388,7 +346,7 @@ export default function InventarioTarjetasPage() {
             <ModalCompras
                 open={modalCompras}
                 onClose={cerrarCompras}
-                fecha={fecha}
+                fecha={hoy}
                 catalogo={catalogo}
                 compras={compras}
                 supabase={supabase}

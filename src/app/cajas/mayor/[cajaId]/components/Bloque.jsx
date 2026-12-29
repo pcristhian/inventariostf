@@ -25,12 +25,16 @@ function mapearLinea(existente, idx, catalogo) {
     }
 }
 
-function Bloque({ bloque, lineas, catalogo, supabase, colorIdx, onVentaGuardada, caja, fecha, disabled }) {
+function Bloque({
+    bloque, lineas, catalogo, supabase, colorIdx, onVentaGuardada, caja, fecha, disabled,
+    colorTotal, onDragStartTotal, onDropTotal, onClickTotal,
+}) {
     const [pagado, setPagado] = useState(bloque.pagado ?? '')
     const [vendidoA, setVendidoA] = useState(bloque.vendido_a ?? '')
     const [bloqueIdReal, setBloqueIdReal] = useState(bloque._virtual ? null : bloque.id)
     const [guardando, setGuardando] = useState(false)
     const [focoDentro, setFocoDentro] = useState(false)
+    const [dragOver, setDragOver] = useState(false)
     const [localLineas, setLocalLineas] = useState(() => {
         const inicial = []
         const arr = lineas || []
@@ -285,13 +289,58 @@ function Bloque({ bloque, lineas, catalogo, supabase, colorIdx, onVentaGuardada,
         if (target) { target.focus(); target.select() }
     }
 
+    const colorClassTotal =
+        colorTotal === 'azul'
+            ? 'bg-blue-200 border-blue-600 ring-2 ring-blue-500'
+            : colorTotal === 'rojo'
+                ? 'bg-red-200 border-red-600 ring-2 ring-red-500'
+                : 'bg-amber-100 border-slate-300'
+
+    const colorTextoTotal =
+        colorTotal === 'azul' ? 'text-blue-900'
+            : colorTotal === 'rojo' ? 'text-red-900'
+                : 'text-amber-900'
+
+    const onDragStart = (e) => {
+        if (disabled) { e.preventDefault(); return }
+        e.dataTransfer.setData('text/plain', JSON.stringify({
+            numero_bloque: bloque.numero_bloque,
+            total: totalBloque,
+        }))
+        e.dataTransfer.effectAllowed = 'move'
+        onDragStartTotal?.(bloque.numero_bloque)
+    }
+
+    const onDragOver = (e) => {
+        if (disabled) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        setDragOver(true)
+    }
+
+    const onDragLeave = () => setDragOver(false)
+
+    const onDrop = (e) => {
+        e.preventDefault()
+        setDragOver(false)
+        if (disabled) return
+        try {
+            const raw = e.dataTransfer.getData('text/plain')
+            if (!raw) return
+            const origen = JSON.parse(raw)
+            if (origen.numero_bloque === bloque.numero_bloque) return
+            onDropTotal?.(origen.numero_bloque, bloque.numero_bloque)
+        } catch (err) {
+            console.error('Drop total:', err)
+        }
+    }
+
     return (
         <>
             {localLineas.map((linea, idx) => {
                 const tarjeta = catalogo?.find(c => c.codigo === linea.codigo)
                 const codigoValido = linea.codigo && tarjeta
                 const esVariable = tarjeta?.tipo === 'chip' || tarjeta?.tipo === 'recarga'
-                console.log('🔍 Bloque', bloque.numero_bloque, 'cod:', JSON.stringify(linea.codigo), 'catLen:', catalogo?.length, 'encontrado:', !!tarjeta)
                 return (
                     <tr key={idx} className={`${bgColor} ${borderLeft} border-b border-slate-300 transition-colors`}>
                         {idx === 0 && (
@@ -338,10 +387,25 @@ function Bloque({ bloque, lineas, catalogo, supabase, colorIdx, onVentaGuardada,
                         </td>
                         {idx === 0 && (
                             <>
-                                <td rowSpan={LINEAS_POR_BLOQUE} className="px-2 py-1 text-center align-middle bg-amber-100 border-l-2 border-slate-300">
-                                    <span className="text-2xl font-bold text-amber-900">
+                                <td
+                                    rowSpan={LINEAS_POR_BLOQUE}
+                                    draggable={!disabled}
+                                    onDragStart={onDragStart}
+                                    onDragOver={onDragOver}
+                                    onDragLeave={onDragLeave}
+                                    onDrop={onDrop}
+                                    onClick={() => colorTotal && onClickTotal?.(bloque.numero_bloque)}
+                                    className={`px-2 py-1 text-center align-middle border-l-2 transition-all ${colorClassTotal} ${dragOver ? 'ring-4 ring-yellow-400 scale-[1.02]' : ''} ${colorTotal ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
+                                    title={colorTotal ? 'Clic para abrir detalle del grupo' : 'Arrastrá esta celda sobre otra para agrupar'}
+                                >
+                                    <span className={`text-2xl font-bold block ${colorTextoTotal}`}>
                                         {totalBloque > 0 ? `Bs. ${totalBloque.toLocaleString('es-BO', { minimumFractionDigits: 2 })}` : '—'}
                                     </span>
+                                    {colorTotal && (
+                                        <span className={`text-[10px] font-bold uppercase tracking-wide ${colorTextoTotal}`}>
+                                            {colorTotal}
+                                        </span>
+                                    )}
                                 </td>
                                 <td rowSpan={LINEAS_POR_BLOQUE} className="p-1 align-middle border-l-2 border-slate-300 bg-emerald-50">
                                     <div className="relative">
@@ -392,5 +456,6 @@ export default memo(Bloque, (prev, next) => (
     (prev.lineas || []).length === (next.lineas || []).length &&
     prev.catalogo?.length === next.catalogo?.length &&
     prev.colorIdx === next.colorIdx &&
-    prev.disabled === next.disabled
+    prev.disabled === next.disabled &&
+    prev.colorTotal === next.colorTotal
 ))

@@ -2,14 +2,16 @@
 
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import Bloque from './Bloque'
+import ModalGrupoTotales from './ModalGrupoTotales'
 
 const BLOQUES_POR_PAGINA = 20
 
 export default function Tabla({ bloques, lineas, catalogo, supabase, onVentaGuardada, caja, fecha, disabled }) {
     const [visibles, setVisibles] = useState(BLOQUES_POR_PAGINA)
+    const [grupoActivo, setGrupoActivo] = useState(null)
+    const [modalGrupo, setModalGrupo] = useState(null)
     const scrollRef = useRef(null)
 
-    // Resetear cuando cambian los bloques (ej. cambio de fecha/caja)
     useEffect(() => {
         setVisibles(BLOQUES_POR_PAGINA)
         if (scrollRef.current) scrollRef.current.scrollTop = 0
@@ -22,6 +24,44 @@ export default function Tabla({ bloques, lineas, catalogo, supabase, onVentaGuar
             setVisibles(v => Math.min(v + BLOQUES_POR_PAGINA, bloques.length))
         }
     }, [visibles, bloques.length])
+
+    const colorPorBloque = useMemo(() => {
+        const map = {}
+        if (grupoActivo) {
+            grupoActivo.bloques.forEach(n => { map[n] = grupoActivo.color })
+        }
+        return map
+    }, [grupoActivo])
+
+    const handleDropTotal = useCallback((origen, destino) => {
+        const inicio = Math.min(origen, destino)
+        const fin = Math.max(origen, destino)
+        const nums = []
+        for (let n = inicio; n <= fin; n++) nums.push(n)
+
+        const color = grupoActivo?.color === 'azul' ? 'rojo' : 'azul'
+        const grupo = {
+            id: `${Date.now()}`,
+            color,
+            bloques: nums,
+            inicio,
+            fin,
+        }
+        setGrupoActivo(grupo)
+        setModalGrupo(grupo)
+    }, [grupoActivo])
+
+    const handleClickTotal = useCallback((numeroBloque) => {
+        if (!grupoActivo) return
+        if (grupoActivo.bloques.includes(numeroBloque)) {
+            setModalGrupo(grupoActivo)
+        }
+    }, [grupoActivo])
+
+    const handleCerrarModal = useCallback(() => {
+        setModalGrupo(null)
+        setGrupoActivo(null)
+    }, [])
 
     const bloquesRender = useMemo(() => {
         return bloques.slice(0, visibles).map((bloque, idx) => (
@@ -36,9 +76,12 @@ export default function Tabla({ bloques, lineas, catalogo, supabase, onVentaGuar
                 caja={caja}
                 fecha={fecha}
                 disabled={disabled}
+                colorTotal={colorPorBloque[bloque.numero_bloque] || null}
+                onDropTotal={handleDropTotal}
+                onClickTotal={handleClickTotal}
             />
         ))
-    }, [bloques, lineas, catalogo, supabase, onVentaGuardada, caja, fecha, disabled, visibles])
+    }, [bloques, lineas, catalogo, supabase, onVentaGuardada, caja, fecha, disabled, visibles, colorPorBloque, handleDropTotal, handleClickTotal])
 
     return (
         <div className="bg-white border-2 border-slate-300 rounded-lg shadow-md overflow-hidden">
@@ -72,6 +115,15 @@ export default function Tabla({ bloques, lineas, catalogo, supabase, onVentaGuar
                     </div>
                 )}
             </div>
+
+            <ModalGrupoTotales
+                open={!!modalGrupo}
+                onClose={handleCerrarModal}
+                bloques={bloques}
+                lineas={lineas}
+                grupo={modalGrupo}
+                color={modalGrupo?.color}
+            />
         </div>
     )
 }

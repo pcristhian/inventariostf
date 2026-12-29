@@ -40,6 +40,7 @@ export function useCerrarCaja(cajaId, fecha) {
         const catChips = (chipRes.data || []).map(c => ({ ...c, tipo: 'chip' }))
         const cat = [...catTarjetas, ...catRecargas, ...catChips]
 
+        // Stock base de tarjetas: SOLO de esta caja
         const { data: stTarjetas } = await supabase
             .from('stock_tarjetas')
             .select('codigo, cantidad_actual')
@@ -48,6 +49,7 @@ export function useCerrarCaja(cajaId, fecha) {
         const stockTarjetasMap = {}
             ; (stTarjetas || []).forEach(s => { stockTarjetasMap[s.codigo] = s.cantidad_actual })
 
+        // Stock compartido del mes (recargas)
         const { data: stCompartido } = await supabase
             .from('stock_compartido_mes')
             .select('codigo, cantidad_inicial')
@@ -57,6 +59,7 @@ export function useCerrarCaja(cajaId, fecha) {
         const stockCompartidoMap = {}
             ; (stCompartido || []).forEach(s => { stockCompartidoMap[s.codigo] = s.cantidad_inicial })
 
+        // Entradas de HOY de esta caja
         const { data: entHoy } = await supabase
             .from('entradas_stock_dia')
             .select('codigo, cantidad, cantidad_2')
@@ -70,6 +73,7 @@ export function useCerrarCaja(cajaId, fecha) {
                 entHoy2Map[e.codigo] = Number(e.cantidad_2) || 0
             })
 
+        // Entradas previas del mes de ESTA caja
         let entPrevCajaMap = {}
         if (fecha > inicioMes) {
             const { data: entPrev } = await supabase
@@ -83,6 +87,7 @@ export function useCerrarCaja(cajaId, fecha) {
                 })
         }
 
+        // Entradas previas del mes de la OTRA caja (solo para recargas compartidas)
         let entPrevOtraMap = {}
         if (fecha > inicioMes) {
             const { data: entPrevOtra } = await supabase
@@ -96,6 +101,7 @@ export function useCerrarCaja(cajaId, fecha) {
                 })
         }
 
+        // Importes de ventas de HOY de esta caja
         const { data: bloquesHoy } = await supabase
             .from('ventas_bloques')
             .select('id')
@@ -116,6 +122,7 @@ export function useCerrarCaja(cajaId, fecha) {
             })
         }
 
+        // Conteo de HOY de esta caja
         const { data: conteoHoy } = await supabase
             .from('conteo_stock_dia')
             .select('codigo, cantidad_final')
@@ -127,6 +134,7 @@ export function useCerrarCaja(cajaId, fecha) {
 
         const cajaActualYaContoHoy = Object.keys(conteoHoyMap).length > 0
 
+        // Conteo de HOY de la OTRA caja (solo recargas compartidas)
         const { data: conteoHoyOtra } = await supabase
             .from('conteo_stock_dia')
             .select('codigo, cantidad_final, updated_at')
@@ -139,17 +147,42 @@ export function useCerrarCaja(cajaId, fecha) {
                 if (!stockFinalHoyOtraMap[c.codigo]) stockFinalHoyOtraMap[c.codigo] = c.cantidad_final
             })
 
-        let stockFinalPrevMap = {}
+        // Conteo previo del mes: SOLO de esta caja para tarjetas
+        // 🔒 Guardamos también la FECHA del último conteo para saber si es "de hoy" o arrastrado
+        let stockFinalPrevCajaMap = {}
+        let fechaUltimoConteoMap = {}
         if (fecha > inicioMes) {
             const { data: conteoPrev } = await supabase
+                .from('conteo_stock_dia')
+                .select('codigo, cantidad_final, fecha, updated_at')
+                .eq('caja_id', cajaId)
+                .gte('fecha', inicioMes)
+                .lte('fecha', ayer)
+                .order('fecha', { ascending: false })
+                .order('updated_at', { ascending: false })
+                ; (conteoPrev || []).forEach(c => {
+                    if (stockFinalPrevCajaMap[c.codigo] === undefined) {
+                        stockFinalPrevCajaMap[c.codigo] = c.cantidad_final
+                        fechaUltimoConteoMap[c.codigo] = c.fecha
+                    }
+                })
+        }
+
+        // Conteo previo del mes: de AMBAS cajas para recargas compartidas
+        let stockFinalPrevCompartidoMap = {}
+        if (fecha > inicioMes) {
+            const { data: conteoPrevComp } = await supabase
                 .from('conteo_stock_dia')
                 .select('codigo, cantidad_final, fecha, caja_id, updated_at')
                 .in('caja_id', [2, 4])
                 .gte('fecha', inicioMes)
                 .lte('fecha', ayer)
+                .order('fecha', { ascending: false })
                 .order('updated_at', { ascending: false })
-                ; (conteoPrev || []).forEach(c => {
-                    if (!stockFinalPrevMap[c.codigo]) stockFinalPrevMap[c.codigo] = c.cantidad_final
+                ; (conteoPrevComp || []).forEach(c => {
+                    if (stockFinalPrevCompartidoMap[c.codigo] === undefined) {
+                        stockFinalPrevCompartidoMap[c.codigo] = c.cantidad_final
+                    }
                 })
         }
 
@@ -158,7 +191,8 @@ export function useCerrarCaja(cajaId, fecha) {
 
             ; (cat || []).forEach(c => {
                 if (c.tipo === 'tarjeta') {
-                    const stockFinalPrev = stockFinalPrevMap[c.codigo]
+                    // Tarjetas: SOLO esta caja
+                    const stockFinalPrev = stockFinalPrevCajaMap[c.codigo]
                     let inicial
                     if (stockFinalPrev !== undefined) {
                         inicial = Number(stockFinalPrev)
@@ -170,8 +204,14 @@ export function useCerrarCaja(cajaId, fecha) {
 
                     const aumento1 = Number(entHoy1Map[c.codigo] || 0)
                     const aumento2 = Number(entHoy2Map[c.codigo] || 0)
-                    const stockFinal = Number(conteoHoyMap[c.codigo] || 0)
-                    const ventas = inicial + aumento1 + aumento2 - stockFinal
+
+                    // 🔒 Si no hay conteo hoy, arrastramos el último final conocido
+                    //    (o el disponible = inicial + aumentos si nunca se contó en el mes)
+                    const tieneConteo = conteoHoyMap[c.codigo] !== undefined
+                    const stockFinal = tieneConteo
+                        ? Number(conteoHoyMap[c.codigo])
+                        : inicial + aumento1 + aumento2
+                    const ventas = inicial + aumento1 + aumento2 - stockFinal // = 0 si no contó
                     const importe = ventas * Number(c.precio_unitario || 0)
 
                     tarjetasArr.push({
@@ -182,15 +222,18 @@ export function useCerrarCaja(cajaId, fecha) {
                         stockFinal,
                         ventas,
                         importe,
+                        tieneConteo,
+                        fechaUltimoConteo: fechaUltimoConteoMap[c.codigo] || null,
                     })
                 } else if (c.tipo === 'recarga') {
+                    // Recargas compartidas: usan otra caja y stock compartido
                     const esTigo = c.codigo === 'T'
 
                     let inicial
                     if (esTigo) {
                         inicial = 0
                     } else {
-                        const stockFinalPrev = stockFinalPrevMap[c.codigo]
+                        const stockFinalPrev = stockFinalPrevCompartidoMap[c.codigo]
                         const stockFinalHoyOtra = stockFinalHoyOtraMap[c.codigo]
 
                         if (cajaActualYaContoHoy) {
@@ -217,7 +260,12 @@ export function useCerrarCaja(cajaId, fecha) {
                     const aumento1 = Number(entHoy1Map[c.codigo] || 0)
                     const aumento2 = Number(entHoy2Map[c.codigo] || 0)
                     const importe = Number(importesHoyMap[c.codigo] || 0)
-                    const stockFinal = Number(conteoHoyMap[c.codigo] || 0)
+
+                    // 🔒 Si no hay conteo hoy, arrastramos el último final conocido
+                    const tieneConteo = conteoHoyMap[c.codigo] !== undefined
+                    const stockFinal = tieneConteo
+                        ? Number(conteoHoyMap[c.codigo])
+                        : inicial + aumento1 + aumento2
 
                     recargasArr.push({
                         ...c,
@@ -226,6 +274,7 @@ export function useCerrarCaja(cajaId, fecha) {
                         aumento2,
                         stockFinal,
                         importe,
+                        tieneConteo,
                         esTigo,
                     })
                 }
@@ -260,12 +309,16 @@ export function useCerrarCaja(cajaId, fecha) {
     const totalRecargas = recargas.reduce((s, f) => s + f.importe, 0)
     const totalGeneral = totalTarjetas + totalRecargas
 
+    const hayConteoPendiente =
+        tarjetas.some(f => !f.tieneConteo) || recargas.some(f => !f.tieneConteo)
+
     return {
         tarjetas,
         recargas,
         totalTarjetas,
         totalRecargas,
         totalGeneral,
+        hayConteoPendiente,
         loading,
         recargar: cargar,
     }

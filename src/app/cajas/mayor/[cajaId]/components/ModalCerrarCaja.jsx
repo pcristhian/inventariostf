@@ -17,23 +17,23 @@ const RECARGAS_NO_COMPARTIDAS = ['REM', 'RVM']
 
 function TablaStock({ filas, aumentos1, aumentos2, guardarAumento1, guardarAumento2, totalBs, titulo, colorHeader, mostrarCorte, ordenBase, disabled, handleKeyDown, compacta }) {
     return (
-        <div className="bg-white border-2 border-slate-200 rounded-lg shadow-sm overflow-hidden">
+        <div className="bg-surface border-2 border-border rounded-lg shadow-sm overflow-hidden w-fit">
             <div className={`px-2 py-1 ${colorHeader} text-white font-bold text-xs uppercase tracking-wide`}>
                 {titulo}
             </div>
             <div className="overflow-auto">
-                <table className="w-full text-sm border-collapse">
-                    <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10">
+                <table className="text-sm border-collapse table-auto w-auto">
+                    <thead className="bg-background sticky top-0 z-10">
                         <tr>
-                            <th className={`px-1 py-1 text-center ${compacta ? 'w-10' : 'w-14'} font-bold text-xs`}>AUM 1</th>
-                            <th className={`px-1 py-1 text-center ${compacta ? 'w-10' : 'w-14'} font-bold text-xs`}>AUM 2</th>
-                            <th className={`px-1 py-1 text-center ${compacta ? 'w-10' : 'w-14'} font-bold text-xs`}>INICIAL</th>
-                            <th className={`px-1 py-1 text-center ${compacta ? 'w-8' : 'w-12'} font-bold text-xs`}>
+                            <th className={`px-1 py-1 text-center ${compacta ? 'w-14 min-w-14' : 'w-16 min-w-16'} font-bold text-xs bg-blue-100 text-blue-900 border-b-2 border-blue-400`}>AUM 1</th>
+                            <th className={`px-1 py-1 text-center ${compacta ? 'w-14 min-w-14' : 'w-16 min-w-16'} font-bold text-xs bg-rose-100 text-rose-900 border-b-2 border-rose-400`}>AUM 2</th>
+                            <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-slate-200 text-slate-800 border-b-2 border-slate-400">INICIAL</th>
+                            <th className={`px-1 py-1 text-center ${compacta ? 'w-12 min-w-12' : 'w-16 min-w-16'} font-bold text-xs bg-indigo-100 text-indigo-900 border-b-2 border-indigo-400`}>
                                 {mostrarCorte ? 'CORTE' : 'CÓD'}
                             </th>
-                            <th className={`px-1 py-1 text-center ${compacta ? 'w-10' : 'w-14'} font-bold text-xs`}>FINAL</th>
-                            <th className={`px-1 py-1 text-center ${compacta ? 'w-8' : 'w-12'} font-bold text-xs`}>VENTAS</th>
-                            <th className={`px-1 py-1 text-center ${compacta ? 'w-16' : 'w-20'} font-bold text-xs`}>IMPORTE</th>
+                            <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-emerald-100 text-emerald-900 border-b-2 border-emerald-400">FINAL</th>
+                            <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-amber-100 text-amber-900 border-b-2 border-amber-400">VENTAS</th>
+                            <th className="px-1 py-1 text-center w-24 min-w-24 font-bold text-xs bg-teal-100 text-teal-900 border-b-2 border-teal-400">IMPORTE</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -41,8 +41,8 @@ function TablaStock({ filas, aumentos1, aumentos2, guardarAumento1, guardarAumen
                             const orden1 = ordenBase + idx
                             const orden2 = 10000 + ordenBase + idx
                             return (
-                                <tr key={f.codigo} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                    <td className="px-1 py-0.5">
+                                <tr key={f.codigo} className={idx % 2 === 0 ? 'bg-surface' : 'bg-background'}>
+                                    <td className="px-1 py-0.5 bg-blue-50/40">
                                         <input
                                             type="number" step="0.01"
                                             data-orden={orden1}
@@ -50,11 +50,11 @@ function TablaStock({ filas, aumentos1, aumentos2, guardarAumento1, guardarAumen
                                             value={aumentos1[f.codigo] || ''}
                                             onChange={e => guardarAumento1(f.codigo, e.target.value)}
                                             onKeyDown={e => handleKeyDown(e, orden1)}
-                                            className="w-full text-center border border-slate-300 rounded px-0.5 py-0 text-sm font-semibold focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                                            className="w-14 text-center font-mono tabular-nums border-2 border-blue-300 rounded px-0.5 py-0 text-sm text-blue-900 placeholder-blue-400 focus:border-blue-600 focus:outline-none disabled:opacity-50"
                                             placeholder="0"
                                         />
                                     </td>
-                                    <td className="px-1 py-0.5">
+                                    <td className="px-1 py-0.5 bg-rose-50/40">
                                         <input
                                             type="number" step="0.01"
                                             data-orden={orden2}
@@ -62,27 +62,27 @@ function TablaStock({ filas, aumentos1, aumentos2, guardarAumento1, guardarAumen
                                             value={aumentos2[f.codigo] || ''}
                                             onChange={e => guardarAumento2(f.codigo, e.target.value)}
                                             onKeyDown={e => handleKeyDown(e, orden2)}
-                                            className="w-full text-center border border-slate-300 rounded px-0.5 py-0 text-sm font-semibold focus:border-red-500 focus:outline-none disabled:opacity-50"
+                                            className="w-14 text-center font-mono tabular-nums border-2 border-rose-300 rounded px-0.5 py-0 text-sm text-rose-900 placeholder-rose-400 focus:border-rose-600 focus:outline-none disabled:opacity-50"
                                             placeholder="0"
                                         />
                                     </td>
-                                    <td className="px-1 py-0.5 text-center font-semibold text-slate-700">{f.inicial}</td>
-                                    <td className="px-1 py-0.5 text-center font-mono font-bold text-slate-900">
+                                    <td className="px-1 py-0.5 text-center font-mono tabular-nums text-slate-800 whitespace-nowrap bg-slate-100/60">{f.inicial}</td>
+                                    <td className="px-1 py-0.5 text-center font-mono font-bold text-indigo-900 whitespace-nowrap bg-indigo-50/40">
                                         {mostrarCorte ? (f.corte || f.codigo) : f.codigo}
                                     </td>
-                                    <td className={`px-1 py-0.5 text-center font-bold ${f.saldoFinal < 0 ? 'text-red-700' : 'text-slate-900'}`}>{f.saldoFinal}</td>
-                                    <td className="px-1 py-0.5 text-center text-slate-700">{f.vendidos}</td>
-                                    <td className="px-1 py-0.5 text-center font-semibold text-emerald-700">
+                                    <td className={`px-1 py-0.5 text-center font-mono tabular-nums whitespace-nowrap bg-emerald-50/40 ${f.saldoFinal < 0 ? 'text-red-700 font-bold' : 'text-emerald-900'}`}>{f.saldoFinal}</td>
+                                    <td className="px-1 py-0.5 text-center font-mono tabular-nums text-amber-900 whitespace-nowrap bg-amber-50/40">{f.vendidos}</td>
+                                    <td className="px-1 py-0.5 text-center font-mono tabular-nums text-teal-900 font-semibold whitespace-nowrap bg-teal-50/40">
                                         {f.importe > 0 ? `Bs. ${f.importe.toLocaleString('es-BO', { minimumFractionDigits: 2 })}` : '—'}
                                     </td>
                                 </tr>
                             )
                         })}
                     </tbody>
-                    <tfoot className="bg-amber-100 border-t-2 border-amber-300">
+                    <tfoot className="bg-amber-100 border-t-2 border-amber-500">
                         <tr>
                             <td colSpan={6} className="px-1 py-1 text-right font-bold text-amber-900 text-sm">TOTAL Bs.:</td>
-                            <td className="px-1 py-1 text-center font-bold text-amber-900 text-sm">
+                            <td className="px-1 py-1 text-center font-mono tabular-nums text-amber-900 font-bold text-sm whitespace-nowrap">
                                 Bs. {totalBs.toLocaleString('es-BO', { minimumFractionDigits: 2 })}
                             </td>
                         </tr>
@@ -232,31 +232,31 @@ export default function ModalCerrarCaja({
                         animate={{ scale: 1, opacity: 1, y: 0 }}
                         exit={{ scale: 0.95, opacity: 0, y: 20 }}
                         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                        className="bg-white rounded-lg shadow-2xl w-full max-w-[95vw] max-h-[95vh] flex flex-col relative"
+                        className="bg-surface rounded-lg shadow-2xl w-auto max-w-[95vw] max-h-[95vh] flex flex-col relative"
                         onClick={e => e.stopPropagation()}
                     >
                         {loading && (
-                            <div className="absolute inset-0 bg-white/80 z-20 flex items-center justify-center rounded-lg">
+                            <div className="absolute inset-0 bg-surface/80 z-20 flex items-center justify-center rounded-lg">
                                 <div className="flex flex-col items-center gap-2">
-                                    <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                                    <span className="text-sm font-semibold text-slate-600">Cargando datos...</span>
+                                    <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+                                    <span className="text-sm font-semibold text-ink">Cargando datos...</span>
                                 </div>
                             </div>
                         )}
 
-                        <div className="flex items-center justify-between px-3 py-2 border-b-2 border-slate-200">
+                        <div className="flex items-center justify-between px-3 py-2 border-b-2 border-border">
                             <div>
-                                <h2 className="text-lg font-bold text-slate-900">Cerrar Caja — {caja.nombre}</h2>
-                                <p className="text-xs text-slate-500">Fecha: {fecha} · Los aumentos se guardan automáticamente.</p>
+                                <h2 className="text-lg font-bold text-ink">Cerrar Caja — {caja.nombre}</h2>
+                                <p className="text-xs text-slate-700">Fecha: {fecha} · Los aumentos se guardan automáticamente.</p>
                             </div>
-                            <button onClick={onClose} className="text-slate-500 hover:text-slate-900 text-2xl leading-none px-1 transition-colors">×</button>
+                            <button onClick={onClose} className="text-slate-700 hover:text-ink text-2xl leading-none px-1 transition-colors">×</button>
                         </div>
 
                         <div className="overflow-auto flex-1 p-1.5">
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-1.5">
+                            <div className="flex flex-col lg:flex-row gap-1.5 items-start">
 
-                                {/* IZQUIERDA: Tarjetas (ocupa 2 columnas) */}
-                                <div className="lg:col-span-2">
+                                {/* IZQUIERDA: Tarjetas */}
+                                <div>
                                     <TablaStock
                                         filas={tarjetas}
                                         aumentos1={aumentos1}
@@ -265,7 +265,7 @@ export default function ModalCerrarCaja({
                                         guardarAumento2={(codigo, valor) => guardarAumento(codigo, valor, 2)}
                                         totalBs={totalTarjetas}
                                         titulo="Cierre de Tarjetas"
-                                        colorHeader="bg-gradient-to-r from-blue-700 to-indigo-800"
+                                        colorHeader="bg-primary"
                                         mostrarCorte={true}
                                         ordenBase={ordenTarjetas}
                                         disabled={bloqueado}
@@ -273,7 +273,7 @@ export default function ModalCerrarCaja({
                                     />
                                 </div>
 
-                                {/* DERECHA: Chips, Recargas, Totales (1 columna, compacto) */}
+                                {/* DERECHA: Chips, Recargas, Totales */}
                                 <div className="flex flex-col gap-1.5">
                                     <TablaStock
                                         filas={chips}
@@ -283,7 +283,7 @@ export default function ModalCerrarCaja({
                                         guardarAumento2={(codigo, valor) => guardarAumento(codigo, valor, 2)}
                                         totalBs={totalChips}
                                         titulo="Chips / SIMS"
-                                        colorHeader="bg-gradient-to-r from-emerald-700 to-teal-800"
+                                        colorHeader="bg-success"
                                         mostrarCorte={false}
                                         ordenBase={ordenChips}
                                         disabled={bloqueado}
@@ -291,21 +291,21 @@ export default function ModalCerrarCaja({
                                         compacta={true}
                                     />
 
-                                    <div className="bg-white border-2 border-slate-200 rounded-lg shadow-sm overflow-hidden">
-                                        <div className="px-2 py-1 bg-gradient-to-r from-purple-700 to-fuchsia-800 text-white font-bold text-xs uppercase tracking-wide">
+                                    <div className="bg-surface border-2 border-border rounded-lg shadow-sm overflow-hidden w-fit">
+                                        <div className="px-2 py-1 bg-accent text-white font-bold text-xs uppercase tracking-wide">
                                             Saldos de Recargas (Compartidas)
                                         </div>
                                         <div className="p-1.5">
-                                            <table className="w-full text-sm border-collapse">
-                                                <thead className="bg-slate-100 text-slate-700">
+                                            <table className="text-sm border-collapse table-auto w-auto">
+                                                <thead className="bg-background">
                                                     <tr>
-                                                        <th className="px-1 py-1 text-center w-10 font-bold text-xs">AUM 1</th>
-                                                        <th className="px-1 py-1 text-center w-10 font-bold text-xs">AUM 2</th>
-                                                        <th className="px-1 py-1 text-center w-10 font-bold text-xs">INICIAL</th>
-                                                        <th className="px-1 py-1 text-center w-8 font-bold text-xs">CÓD</th>
-                                                        <th className="px-1 py-1 text-center w-10 font-bold text-xs">FINAL</th>
-                                                        <th className="px-1 py-1 text-center w-8 font-bold text-xs">VENTAS</th>
-                                                        <th className="px-1 py-1 text-center w-16 font-bold text-xs">IMPORTE</th>
+                                                        <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-blue-100 text-blue-900 border-b-2 border-blue-400">AUM 1</th>
+                                                        <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-rose-100 text-rose-900 border-b-2 border-rose-400">AUM 2</th>
+                                                        <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-slate-200 text-slate-800 border-b-2 border-slate-400">INICIAL</th>
+                                                        <th className="px-1 py-1 text-center w-12 min-w-12 font-bold text-xs bg-indigo-100 text-indigo-900 border-b-2 border-indigo-400">CÓD</th>
+                                                        <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-emerald-100 text-emerald-900 border-b-2 border-emerald-400">FINAL</th>
+                                                        <th className="px-1 py-1 text-center w-14 min-w-14 font-bold text-xs bg-amber-100 text-amber-900 border-b-2 border-amber-400">VENTAS</th>
+                                                        <th className="px-1 py-1 text-center w-24 min-w-24 font-bold text-xs bg-teal-100 text-teal-900 border-b-2 border-teal-400">IMPORTE</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -313,8 +313,8 @@ export default function ModalCerrarCaja({
                                                         const orden1 = ordenRecargas + idx
                                                         const orden2 = 10000 + ordenRecargas + idx
                                                         return (
-                                                            <tr key={f.codigo} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                                                                <td className="px-1 py-0.5">
+                                                            <tr key={f.codigo} className={idx % 2 === 0 ? 'bg-surface' : 'bg-background'}>
+                                                                <td className="px-1 py-0.5 bg-blue-50/40">
                                                                     <input
                                                                         type="number" step="0.01"
                                                                         data-orden={orden1}
@@ -322,11 +322,11 @@ export default function ModalCerrarCaja({
                                                                         value={aumentos1[f.codigo] || ''}
                                                                         onChange={e => guardarAumento(f.codigo, e.target.value, 1)}
                                                                         onKeyDown={e => handleKeyDown(e, orden1)}
-                                                                        className="w-full text-center border border-slate-300 rounded px-0.5 py-0 text-sm font-semibold focus:border-blue-500 focus:outline-none disabled:opacity-50"
+                                                                        className="w-14 text-center font-mono tabular-nums border-2 border-blue-300 rounded px-0.5 py-0 text-sm text-blue-900 placeholder-blue-400 focus:border-blue-600 focus:outline-none disabled:opacity-50"
                                                                         placeholder="0"
                                                                     />
                                                                 </td>
-                                                                <td className="px-1 py-0.5">
+                                                                <td className="px-1 py-0.5 bg-rose-50/40">
                                                                     <input
                                                                         type="number" step="0.01"
                                                                         data-orden={orden2}
@@ -334,25 +334,25 @@ export default function ModalCerrarCaja({
                                                                         value={aumentos2[f.codigo] || ''}
                                                                         onChange={e => guardarAumento(f.codigo, e.target.value, 2)}
                                                                         onKeyDown={e => handleKeyDown(e, orden2)}
-                                                                        className="w-full text-center border border-slate-300 rounded px-0.5 py-0 text-sm font-semibold focus:border-red-500 focus:outline-none disabled:opacity-50"
+                                                                        className="w-14 text-center font-mono tabular-nums border-2 border-rose-300 rounded px-0.5 py-0 text-sm text-rose-900 placeholder-rose-400 focus:border-rose-600 focus:outline-none disabled:opacity-50"
                                                                         placeholder="0"
                                                                     />
                                                                 </td>
-                                                                <td className="px-1 py-0.5 text-center font-semibold text-slate-700">{f.inicial}</td>
-                                                                <td className="px-1 py-0.5 text-center font-mono font-bold text-slate-900">{f.codigo}</td>
-                                                                <td className={`px-1 py-0.5 text-center font-bold ${f.saldoFinal < 0 ? 'text-red-700' : 'text-slate-900'}`}>{f.saldoFinal}</td>
-                                                                <td className="px-1 py-0.5 text-center text-slate-700">{f.vendidos}</td>
-                                                                <td className="px-1 py-0.5 text-center font-semibold text-emerald-700">
+                                                                <td className="px-1 py-0.5 text-center font-mono tabular-nums text-slate-800 whitespace-nowrap bg-slate-100/60">{f.inicial}</td>
+                                                                <td className="px-1 py-0.5 text-center font-mono font-bold text-indigo-900 whitespace-nowrap bg-indigo-50/40">{f.codigo}</td>
+                                                                <td className={`px-1 py-0.5 text-center font-mono tabular-nums whitespace-nowrap bg-emerald-50/40 ${f.saldoFinal < 0 ? 'text-red-700 font-bold' : 'text-emerald-900'}`}>{f.saldoFinal}</td>
+                                                                <td className="px-1 py-0.5 text-center font-mono tabular-nums text-amber-900 whitespace-nowrap bg-amber-50/40">{f.vendidos}</td>
+                                                                <td className="px-1 py-0.5 text-center font-mono tabular-nums text-teal-900 font-semibold whitespace-nowrap bg-teal-50/40">
                                                                     {f.importe > 0 ? `Bs. ${f.importe.toLocaleString('es-BO', { minimumFractionDigits: 2 })}` : '—'}
                                                                 </td>
                                                             </tr>
                                                         )
                                                     })}
                                                 </tbody>
-                                                <tfoot className="bg-amber-100 border-t-2 border-amber-300">
+                                                <tfoot className="bg-amber-100 border-t-2 border-amber-500">
                                                     <tr>
                                                         <td colSpan={6} className="px-1 py-1 text-right font-bold text-amber-900 text-sm">TOTAL Bs.:</td>
-                                                        <td className="px-1 py-1 text-center font-bold text-amber-900 text-sm">
+                                                        <td className="px-1 py-1 text-center font-mono tabular-nums text-amber-900 font-bold text-sm whitespace-nowrap">
                                                             Bs. {totalRecargas.toLocaleString('es-BO', { minimumFractionDigits: 2 })}
                                                         </td>
                                                     </tr>
@@ -361,28 +361,28 @@ export default function ModalCerrarCaja({
                                         </div>
                                     </div>
 
-                                    <div className="bg-white border-2 border-slate-200 rounded-lg shadow-sm overflow-hidden">
-                                        <div className="px-2 py-1 bg-gradient-to-r from-amber-600 to-orange-700 text-white font-bold text-xs uppercase tracking-wide">
+                                    <div className="bg-surface border-2 border-border rounded-lg shadow-sm overflow-hidden w-fit">
+                                        <div className="px-2 py-1 bg-warning text-white font-bold text-xs uppercase tracking-wide">
                                             Totales
                                         </div>
                                         <div className="px-2 py-1 space-y-1">
-                                            <div className="flex justify-between items-center gap-2 text-sm">
-                                                <span className="text-slate-600 font-semibold">TARJETAS</span>
-                                                <span className="font-bold text-blue-700 whitespace-nowrap">Bs. {totalTarjetas.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
+                                            <div className="flex justify-between items-center gap-4 text-sm">
+                                                <span className="text-indigo-900 font-semibold">TARJETAS</span>
+                                                <span className="font-mono tabular-nums text-indigo-700 whitespace-nowrap">Bs. {totalTarjetas.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
                                             </div>
-                                            <div className="flex justify-between items-center gap-2 text-sm">
-                                                <span className="text-slate-600 font-semibold">CHIPS</span>
-                                                <span className="font-bold text-emerald-700 whitespace-nowrap">Bs. {totalChips.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
+                                            <div className="flex justify-between items-center gap-4 text-sm">
+                                                <span className="text-emerald-900 font-semibold">CHIPS</span>
+                                                <span className="font-mono tabular-nums text-emerald-700 whitespace-nowrap">Bs. {totalChips.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
                                             </div>
                                             {totalesRecargas.map(r => (
-                                                <div key={r.label} className="flex justify-between items-center gap-2 text-sm">
-                                                    <span className="text-slate-600 font-semibold">{r.label}</span>
-                                                    <span className="font-bold text-purple-700 whitespace-nowrap">Bs. {r.valor.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
+                                                <div key={r.label} className="flex justify-between items-center gap-4 text-sm">
+                                                    <span className="text-amber-900 font-semibold">{r.label}</span>
+                                                    <span className="font-mono tabular-nums text-amber-700 whitespace-nowrap">Bs. {r.valor.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
                                                 </div>
                                             ))}
-                                            <div className="border-t border-slate-300 pt-1 flex justify-between items-center gap-2">
-                                                <span className="text-slate-900 font-bold text-sm">TOTAL</span>
-                                                <span className="font-bold text-amber-700 text-base whitespace-nowrap">Bs. {totalGeneral.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
+                                            <div className="border-t border-border pt-1 flex justify-between items-center gap-4">
+                                                <span className="text-ink font-bold text-sm">TOTAL</span>
+                                                <span className="font-mono tabular-nums text-warning-dark text-base whitespace-nowrap">Bs. {totalGeneral.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -391,10 +391,10 @@ export default function ModalCerrarCaja({
                             </div>
                         </div>
 
-                        <div className="px-3 py-1.5 border-t-2 border-slate-200 flex justify-end">
+                        <div className="px-3 py-1.5 border-t-2 border-border flex justify-end">
                             <button
                                 onClick={onClose}
-                                className="inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold text-sm shadow-sm hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 active:bg-blue-700 transition-colors duration-150"
+                                className="inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg bg-primary text-white font-semibold text-sm shadow-sm hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 active:bg-primary-dark transition-colors duration-150"
                             >
                                 Cerrar
                             </button>

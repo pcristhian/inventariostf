@@ -17,6 +17,12 @@ export default function TablaMenor({ filas, caja, fecha, supabase, onFilaGuardad
         [filas]
     )
 
+    // 🔒 Distingue "no contó" de "contó 0"
+    const tieneFinal = useCallback((codigo) => {
+        const v = finalLocales[codigo]
+        return v !== '' && v !== undefined && v !== null
+    }, [finalLocales])
+
     useEffect(() => {
         const a1 = {}
         const a2 = {}
@@ -24,7 +30,8 @@ export default function TablaMenor({ filas, caja, fecha, supabase, onFilaGuardad
         filasFiltradas.forEach(f => {
             a1[f.codigo] = f.aumento1 ?? 0
             a2[f.codigo] = f.aumento2 ?? 0
-            fin[f.codigo] = f.stockFinal ?? 0
+            // 🔒 solo precargar si viene con conteo real; si no, dejar vacío
+            fin[f.codigo] = f.tieneConteo ? (f.stockFinal ?? '') : ''
         })
         setAumentos1(a1)
         setAumentos2(a2)
@@ -53,6 +60,13 @@ export default function TablaMenor({ filas, caja, fecha, supabase, onFilaGuardad
     const guardarFinal = useCallback((codigo, valor) => {
         setFinalLocales(prev => ({ ...prev, [codigo]: valor }))
         debounce(`final-${codigo}`, async () => {
+            // 🔒 si borró el campo, eliminar el conteo (no guardar 0)
+            if (valor === '' || valor === null || valor === undefined) {
+                await supabase.from('conteo_stock_dia').delete()
+                    .eq('caja_id', caja.id).eq('codigo', codigo).eq('fecha', fecha)
+                onFilaGuardada?.(codigo, 'final', null)
+                return
+            }
             const cantidad = parseInt(valor) || 0
             await supabase.from('conteo_stock_dia').upsert(
                 { caja_id: caja.id, codigo, fecha, cantidad_final: cantidad },
@@ -66,9 +80,13 @@ export default function TablaMenor({ filas, caja, fecha, supabase, onFilaGuardad
         const inicial = f.inicial || 0
         const a1 = parseFloat(aumentos1[f.codigo]) || 0
         const a2 = parseFloat(aumentos2[f.codigo]) || 0
+
+        // 🔒 sin conteo → no se inventa venta, se asume stock intacto
+        if (!tieneFinal(f.codigo)) return 0
+
         const final = parseInt(finalLocales[f.codigo]) || 0
         return inicial + a1 + a2 - final
-    }, [aumentos1, aumentos2, finalLocales])
+    }, [aumentos1, aumentos2, finalLocales, tieneFinal])
 
     const calcularImporte = useCallback((f) => {
         const ventas = calcularVentas(f)
@@ -84,7 +102,7 @@ export default function TablaMenor({ filas, caja, fecha, supabase, onFilaGuardad
     }, [totalTarjetas, onTotalChange])
 
     const mostrarValor = (valor) => {
-        if (valor === 0 || valor === '0' || valor === undefined || valor === null) return ''
+        if (valor === undefined || valor === null || valor === '') return ''
         return valor
     }
 
@@ -130,61 +148,75 @@ export default function TablaMenor({ filas, caja, fecha, supabase, onFilaGuardad
                         </tr>
                     </thead>
                     <tbody>
-                        {filasFiltradas.map((f, filaIdx) => (
-                            <motion.tr
-                                key={f.codigo}
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ delay: filaIdx * 0.02 }}
-                                className={filaIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}
-                            >
-                                <td className="px-0.5 sm:px-1.5 py-0.5 sm:py-1">
-                                    <input
-                                        type="number"
-                                        step="0.01"
-                                        data-fila={filaIdx}
-                                        data-col={0}
-                                        value={mostrarValor(aumentos1[f.codigo])}
-                                        onChange={e => guardarAumento(f.codigo, e.target.value, 1)}
-                                        onKeyDown={e => handleKeyDown(e, filaIdx, 0)}
-                                        className="w-full text-center border border-slate-300 rounded px-0.5 sm:px-1 py-0.5 text-xs sm:text-sm font-semibold focus:border-blue-500 focus:outline-none"
-                                        placeholder=""
-                                    />
-                                </td>
-                                <td className="px-0.5 sm:px-1.5 py-0.5 sm:py-1">
-                                    <input
-                                        type="number"
-                                        step="0.01"
-                                        data-fila={filaIdx}
-                                        data-col={1}
-                                        value={mostrarValor(aumentos2[f.codigo])}
-                                        onChange={e => guardarAumento(f.codigo, e.target.value, 2)}
-                                        onKeyDown={e => handleKeyDown(e, filaIdx, 1)}
-                                        className="w-full text-center border border-slate-300 rounded px-0.5 sm:px-1 py-0.5 text-xs sm:text-sm font-semibold focus:border-red-500 focus:outline-none"
-                                        placeholder=""
-                                    />
-                                </td>
-                                <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-semibold text-slate-700 text-xs sm:text-sm">{f.inicial}</td>
-                                <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-mono font-bold text-slate-900 text-xs sm:text-sm">{f.corte || f.codigo}</td>
-                                <td className="px-0.5 sm:px-1.5 py-0.5 sm:py-1">
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        data-fila={filaIdx}
-                                        data-col={2}
-                                        value={mostrarValor(finalLocales[f.codigo])}
-                                        onChange={e => guardarFinal(f.codigo, e.target.value)}
-                                        onKeyDown={e => handleKeyDown(e, filaIdx, 2)}
-                                        className="w-full text-center border-2 border-emerald-400 rounded px-0.5 sm:px-1 py-0.5 text-xs sm:text-sm font-semibold focus:border-emerald-600 focus:outline-none bg-emerald-50"
-                                        placeholder=""
-                                    />
-                                </td>
-                                <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-bold text-slate-900 text-xs sm:text-sm">{calcularVentas(f)}</td>
-                                <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-bold text-emerald-700 text-sm sm:text-base whitespace-nowrap">
-                                    {calcularImporte(f) > 0 ? `Bs. ${calcularImporte(f).toLocaleString('es-BO', { minimumFractionDigits: 2 })}` : '—'}
-                                </td>
-                            </motion.tr>
-                        ))}
+                        {filasFiltradas.map((f, filaIdx) => {
+                            const conConteo = tieneFinal(f.codigo)
+                            const ventas = calcularVentas(f)
+                            const importe = calcularImporte(f)
+                            return (
+                                <motion.tr
+                                    key={f.codigo}
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    transition={{ delay: filaIdx * 0.02 }}
+                                    className={filaIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}
+                                >
+                                    <td className="px-0.5 sm:px-1.5 py-0.5 sm:py-1">
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            data-fila={filaIdx}
+                                            data-col={0}
+                                            value={mostrarValor(aumentos1[f.codigo])}
+                                            onChange={e => guardarAumento(f.codigo, e.target.value, 1)}
+                                            onKeyDown={e => handleKeyDown(e, filaIdx, 0)}
+                                            className="w-full text-center border border-slate-300 rounded px-0.5 sm:px-1 py-0.5 text-xs sm:text-sm font-semibold focus:border-blue-500 focus:outline-none"
+                                            placeholder=""
+                                        />
+                                    </td>
+                                    <td className="px-0.5 sm:px-1.5 py-0.5 sm:py-1">
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            data-fila={filaIdx}
+                                            data-col={1}
+                                            value={mostrarValor(aumentos2[f.codigo])}
+                                            onChange={e => guardarAumento(f.codigo, e.target.value, 2)}
+                                            onKeyDown={e => handleKeyDown(e, filaIdx, 1)}
+                                            className="w-full text-center border border-slate-300 rounded px-0.5 sm:px-1 py-0.5 text-xs sm:text-sm font-semibold focus:border-red-500 focus:outline-none"
+                                            placeholder=""
+                                        />
+                                    </td>
+                                    <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-semibold text-slate-700 text-xs sm:text-sm">{f.inicial}</td>
+                                    <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-mono font-bold text-slate-900 text-xs sm:text-sm">{f.corte || f.codigo}</td>
+                                    <td className="px-0.5 sm:px-1.5 py-0.5 sm:py-1">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            data-fila={filaIdx}
+                                            data-col={2}
+                                            value={mostrarValor(finalLocales[f.codigo])}
+                                            onChange={e => guardarFinal(f.codigo, e.target.value)}
+                                            onKeyDown={e => handleKeyDown(e, filaIdx, 2)}
+                                            className={`w-full text-center border-2 rounded px-0.5 sm:px-1 py-0.5 text-xs sm:text-sm font-semibold focus:outline-none ${conConteo
+                                                    ? 'border-emerald-400 bg-emerald-50 focus:border-emerald-600'
+                                                    : 'border-amber-400 bg-amber-50 focus:border-amber-600'
+                                                }`}
+                                            placeholder="?"
+                                        />
+                                    </td>
+                                    <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-bold text-xs sm:text-sm">
+                                        {conConteo
+                                            ? <span className="text-slate-900">{ventas}</span>
+                                            : <span className="text-amber-500 italic">—</span>}
+                                    </td>
+                                    <td className="px-1 sm:px-2 py-1 sm:py-1.5 text-center font-bold text-sm sm:text-base whitespace-nowrap">
+                                        {conConteo && importe > 0
+                                            ? <span className="text-emerald-700">Bs. {importe.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</span>
+                                            : <span className="text-slate-300">—</span>}
+                                    </td>
+                                </motion.tr>
+                            )
+                        })}
                     </tbody>
                     <tfoot className="bg-amber-100 border-t-2 border-amber-300">
                         <tr>

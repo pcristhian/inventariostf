@@ -2,14 +2,26 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { primerDiaMes } from '@/lib/fecha'
+import { hoyBolivia } from '@/lib/fecha'
 
 const TABLAS_LINEAS = ['ventas_lineas_tarjetas', 'ventas_lineas_chips', 'ventas_lineas_recargas']
 
-export function useInventarioTarjetas(fecha) {
+function primerDiaMes(fechaISO) {
+    const [y, m] = fechaISO.split('-')
+    return `${y}-${m}-01`
+}
+
+function sumarMes(fechaISO) {
+    const [y, m] = fechaISO.split('-').map(Number)
+    if (m === 12) return `${y + 1}-01-01`
+    return `${y}-${String(m + 1).padStart(2, '0')}-01`
+}
+
+export function useInventarioTarjetas() {
     const supabase = createClient()
     const [catalogo, setCatalogo] = useState([])
     const [stockPorCaja, setStockPorCaja] = useState({})
+    const [saldoFinalCajas, setSaldoFinalCajas] = useState({})
     const [stockInicialAlmacen, setStockInicialAlmacen] = useState({})
     const [compras, setCompras] = useState({})
     const [ventasTotales, setVentasTotales] = useState({})
@@ -22,12 +34,12 @@ export function useInventarioTarjetas(fecha) {
     const [ultimaActualizacion, setUltimaActualizacion] = useState(null)
 
     const cargar = useCallback(async () => {
-        if (!fecha) return
         setLoading(true)
 
-        const inicioMes = primerDiaMes(fecha)
-        const anio = Number(fecha.slice(0, 4))
-        const mes = Number(fecha.slice(5, 7))
+        const hoy = hoyBolivia()
+        const inicioMes = primerDiaMes(hoy)
+        const anio = Number(hoy.slice(0, 4))
+        const mes = Number(hoy.slice(5, 7))
         const finMes = sumarMes(inicioMes)
 
         const [
@@ -43,13 +55,23 @@ export function useInventarioTarjetas(fecha) {
             supabase.from('stock_tarjetas').select('caja_id, codigo, cantidad_actual'),
             supabase.from('entradas_stock_dia').select('caja_id, codigo, cantidad, cantidad_2').gte('fecha', inicioMes).lt('fecha', finMes),
             supabase.from('ventas_bloques').select('id, caja_id').gte('fecha', inicioMes).lt('fecha', finMes),
-            supabase.from('conteo_stock_dia').select('caja_id, codigo, cantidad_final, fecha, updated_at').in('caja_id', [2, 4]).gte('fecha', inicioMes).lte('fecha', fecha).order('updated_at', { ascending: false }),
+            supabase.from('conteo_stock_dia')
+                .select('caja_id, codigo, cantidad_final, fecha, updated_at')
+                .in('caja_id', [2, 4])
+                .order('fecha', { ascending: false })
+                .order('updated_at', { ascending: false }),
             supabase.from('stock_inicial_almacen').select('codigo, cantidad_inicial').eq('anio', anio).eq('mes', mes),
             supabase.from('compras_almacen').select('codigo, fecha, cantidad').gte('fecha', inicioMes).lt('fecha', finMes),
             supabase.from('distribucion_salidas').select('codigo, cantidad').gte('fecha', inicioMes).lt('fecha', finMes),
-            supabase.from('transito_distribucion').select('codigo, columna, cantidad').eq('fecha', fecha),
+            supabase.from('transito_distribucion')
+                .select('codigo, columna, cantidad, fecha, updated_at')
+                .order('fecha', { ascending: false })
+                .order('updated_at', { ascending: false }),
             supabase.from('transito_distribucion').select('columna, nombre_columna'),
-            supabase.from('total_almacen').select('codigo, cantidad').eq('fecha', fecha),
+            supabase.from('total_almacen')
+                .select('codigo, cantidad, fecha, updated_at')
+                .order('fecha', { ascending: false })
+                .order('updated_at', { ascending: false }),
         ])
 
         const catalogoTarjetas = (catRes.data || []).map(t => ({ ...t, tipo: 'tarjeta' }))
@@ -85,16 +107,18 @@ export function useInventarioTarjetas(fecha) {
                 const cajaId = bloqueCajaMap[l.bloque_id]
                 if (!cajaId) return
                 if (!ventasMap[l.codigo]) ventasMap[l.codigo] = {}
-                ventasMap[l.codigo][cajaId] = (ventasMap[l.codigo][cajaId] || 0) + l.unidades
-                ventasTotalesMap[l.codigo] = (ventasTotalesMap[l.codigo] || 0) + l.unidades
+                ventasMap[l.codigo][cajaId] = (ventasMap[l.codigo][cajaId] || 0) + Number(l.unidades || 0)
+                ventasTotalesMap[l.codigo] = (ventasTotalesMap[l.codigo] || 0) + Number(l.unidades || 0)
             })
         }
 
-        const conteoFinalMenoresMap = {}
-        for (const cajaId of [2, 4]) conteoFinalMenoresMap[cajaId] = {}
+        const conteoFinalMenoresMap = { 2: {}, 4: {} }
             ; (conteoMenoresRes.data || []).forEach(c => {
-                if (conteoFinalMenoresMap[c.caja_id] && conteoFinalMenoresMap[c.caja_id][c.codigo] === undefined) {
-                    conteoFinalMenoresMap[c.caja_id][c.codigo] = Number(c.cantidad_final) || 0
+                const key = Number(c.caja_id)
+                const mapa = conteoFinalMenoresMap[key]
+                if (!mapa) return
+                if (mapa[c.codigo] === undefined) {
+                    mapa[c.codigo] = Number(c.cantidad_final) || 0
                 }
             })
 
@@ -116,6 +140,7 @@ export function useInventarioTarjetas(fecha) {
         }
 
         const stockActualMap = {}
+        const saldoFinalMap = {}
             ; (catalogoTarjetas || []).forEach(c => {
                 const porCaja = {}
                 for (const cajaId of [1, 2, 3, 4]) {
@@ -133,6 +158,7 @@ export function useInventarioTarjetas(fecha) {
                     }
                 }
                 stockActualMap[c.codigo] = porCaja
+                saldoFinalMap[c.codigo] = { ...porCaja }
             })
 
         const siaMap = {}
@@ -152,7 +178,9 @@ export function useInventarioTarjetas(fecha) {
         const trMap = {}
             ; (trRes.data || []).forEach(t => {
                 if (!trMap[t.codigo]) trMap[t.codigo] = {}
-                trMap[t.codigo][t.columna] = t.cantidad
+                if (trMap[t.codigo][t.columna] === undefined) {
+                    trMap[t.codigo][t.columna] = Number(t.cantidad) || 0
+                }
             })
 
         const columnasMap = {}
@@ -167,10 +195,15 @@ export function useInventarioTarjetas(fecha) {
         const columnas = Object.entries(columnasMap).map(([key, label]) => ({ key, label }))
 
         const taMap = {}
-            ; (taRes.data || []).forEach(t => { taMap[t.codigo] = t.cantidad })
+            ; (taRes.data || []).forEach(t => {
+                if (taMap[t.codigo] === undefined) {
+                    taMap[t.codigo] = Number(t.cantidad) || 0
+                }
+            })
 
         setCatalogo(catalogoTarjetas)
         setStockPorCaja(stockActualMap)
+        setSaldoFinalCajas(saldoFinalMap)
         setStockInicialAlmacen(siaMap)
         setCompras(compMap)
         setVentasTotales(ventasTotalesMap)
@@ -181,13 +214,14 @@ export function useInventarioTarjetas(fecha) {
         setColumnasTransito(columnas)
         setUltimaActualizacion(new Date())
         setLoading(false)
-    }, [fecha])
+    }, [])
 
     useEffect(() => { cargar() }, [cargar])
 
     return {
         catalogo,
         stockPorCaja,
+        saldoFinalCajas,
         stockInicialAlmacen,
         compras,
         ventasTotales,
@@ -200,10 +234,4 @@ export function useInventarioTarjetas(fecha) {
         ultimaActualizacion,
         recargar: cargar,
     }
-}
-
-function sumarMes(fechaISO) {
-    const [y, m] = fechaISO.split('-').map(Number)
-    if (m === 12) return `${y + 1}-01-01`
-    return `${y}-${String(m + 1).padStart(2, '0')}-01`
 }
