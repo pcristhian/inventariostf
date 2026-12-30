@@ -4,31 +4,40 @@ import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import Bloque from './Bloque'
 import ModalGrupoTotales from './ModalGrupoTotales'
 
-const BLOQUES_POR_PAGINA = 20
-
-export default function Tabla({ bloques, lineas, catalogo, sync, caja, fecha, disabled }) {
-    const [visibles, setVisibles] = useState(BLOQUES_POR_PAGINA)
+export default function Tabla({ bloques, lineas, catalogo, sync, caja, fecha, disabled, onNecesitaMas, onTotalChange }) {
     const [grupoActivo, setGrupoActivo] = useState(null)
     const [modalGrupo, setModalGrupo] = useState(null)
     const scrollRef = useRef(null)
+    const pidiendoRef = useRef(false)
+    const totalesRef = useRef({})
 
     useEffect(() => {
-        setVisibles(BLOQUES_POR_PAGINA)
         if (scrollRef.current) scrollRef.current.scrollTop = 0
-    }, [bloques.length, fecha, caja?.id])
+        pidiendoRef.current = false
+    }, [fecha, caja?.id])
 
     const handleScroll = useCallback((e) => {
         const el = e.currentTarget
-        if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && visibles < bloques.length) {
-            setVisibles(v => Math.min(v + BLOQUES_POR_PAGINA, bloques.length))
+        const cercaDelFinal = el.scrollHeight - el.scrollTop - el.clientHeight < 300
+        if (cercaDelFinal && !pidiendoRef.current) {
+            pidiendoRef.current = true
+            onNecesitaMas?.()
+            setTimeout(() => { pidiendoRef.current = false }, 200)
         }
-    }, [visibles, bloques.length])
+    }, [onNecesitaMas])
 
     const colorPorBloque = useMemo(() => {
         const map = {}
         if (grupoActivo) grupoActivo.bloques.forEach(n => { map[n] = grupoActivo.color })
         return map
     }, [grupoActivo])
+
+    // ⬇️ ESTE VA ANTES DEL useMemo de bloquesRender
+    const handleTotalChange = useCallback((numeroBloque, total) => {
+        totalesRef.current[numeroBloque] = total
+        const suma = Object.values(totalesRef.current).reduce((s, v) => s + Number(v || 0), 0)
+        onTotalChange?.(suma)
+    }, [onTotalChange])
 
     const handleDropTotal = useCallback((origen, destino) => {
         const inicio = Math.min(origen, destino)
@@ -48,7 +57,7 @@ export default function Tabla({ bloques, lineas, catalogo, sync, caja, fecha, di
     const handleCerrarModal = useCallback(() => { setModalGrupo(null); setGrupoActivo(null) }, [])
 
     const bloquesRender = useMemo(() => {
-        return bloques.slice(0, visibles).map((bloque, idx) => (
+        return bloques.map((bloque, idx) => (
             <Bloque
                 key={bloque.ticket_id}
                 bloque={bloque}
@@ -60,9 +69,10 @@ export default function Tabla({ bloques, lineas, catalogo, sync, caja, fecha, di
                 colorTotal={colorPorBloque[bloque.numero_bloque] || null}
                 onDropTotal={handleDropTotal}
                 onClickTotal={handleClickTotal}
+                onTotalChange={handleTotalChange}
             />
         ))
-    }, [bloques, lineas, catalogo, sync, disabled, visibles, colorPorBloque, handleDropTotal, handleClickTotal])
+    }, [bloques, lineas, catalogo, sync, disabled, colorPorBloque, handleDropTotal, handleClickTotal, handleTotalChange])
 
     return (
         <div className="bg-white border-2 border-slate-300 rounded-lg shadow-md overflow-hidden">
@@ -84,13 +94,19 @@ export default function Tabla({ bloques, lineas, catalogo, sync, caja, fecha, di
                     </thead>
                     <tbody>{bloquesRender}</tbody>
                 </table>
-                {visibles < bloques.length && (
-                    <div className="text-center py-3 text-xs text-slate-500 font-semibold">
-                        Mostrando {visibles} de {bloques.length} bloques · seguí scrolleando para ver más
-                    </div>
-                )}
             </div>
-            <ModalGrupoTotales open={!!modalGrupo} onClose={handleCerrarModal} bloques={bloques} lineas={lineas} grupo={modalGrupo} color={modalGrupo?.color} />
+
+            <ModalGrupoTotales
+                open={!!modalGrupo}
+                onClose={handleCerrarModal}
+                bloques={bloques}
+                lineas={lineas}
+                grupo={modalGrupo}
+                color={modalGrupo?.color}
+                catalogo={catalogo}
+            />
+
+
         </div>
     )
 }

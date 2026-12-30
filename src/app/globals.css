@@ -87,3 +87,25 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* Evitar que la rueda del mouse edite inputs numéricos */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* La rueda del mouse no debe cambiar el valor de los inputs */
+input[type="number"]:focus {
+  /* nada especial, solo para que exista la regla */
+}
+
+/* Opcional: deshabilitar el scroll en inputs numéricos cuando están enfocados */
+input[type="number"] {
+  overscroll-behavior: contain;
+}

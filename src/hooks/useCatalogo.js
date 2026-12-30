@@ -4,11 +4,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-// Orden manual: primero por marca (VIVA, ENTEL, TIGO),
-// y dentro de cada marca por denominación (10, 20, 30, 50, 100).
-// VIVA: V1, V2, V3, V5, P4, P1
-// ENTEL: H1, H2, H3, H5, HX
-// TIGO: T1, T2, T3, T5, TX
 const ORDEN_CODIGOS = [
     'V1', 'V2', 'V3', 'V5', 'P4', 'P1',
     'H1', 'H2', 'H3', 'H5', 'HX',

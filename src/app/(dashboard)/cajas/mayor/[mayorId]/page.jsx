@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter, useParams } from 'next/navigation'
 import Header from './components/Header'
@@ -8,6 +8,7 @@ import Tabla from './components/Tabla'
 import TablaSkeleton from './components/TablaSkeleton'
 import ModalStockInicial from './components/ModalStockInicial'
 import ModalCerrarCaja from './components/ModalCerrarCaja'
+import ModalCatalogo from './components/ModalCatalogo'
 import CalendarioConPuntos from './components/CalendarioConPuntos'
 import { useCatalogo } from '@/hooks/useCatalogo'
 import { useVentasTarjetas } from '@/hooks/useVentasTarjetas'
@@ -30,6 +31,7 @@ export default function CajaMayorPage() {
     const [modalStock, setModalStock] = useState(false)
     const [modalCerrar, setModalCerrar] = useState(false)
     const [modalCalendario, setModalCalendario] = useState(false)
+    const [modalCatalogo, setModalCatalogo] = useState(false)
     const [estadoGuardado, setEstadoGuardado] = useState('guardado')
 
     useEffect(() => {
@@ -52,7 +54,7 @@ export default function CajaMayorPage() {
     const mes = Number(fecha.slice(5, 7))
 
     const { catalogo, loading: loadingCat, error: errorCatalogo } = useCatalogo()
-    const { bloques, lineas, loading, error } = useVentasTarjetas({ supabase, caja, fecha })
+    const { bloques, lineas, loading, error, generarMasBloques } = useVentasTarjetas({ supabase, caja, fecha })
     const stockHook = useStockTarjetasMayor({ supabase, caja, fecha })
     const { diasConVentas, diasConAumentos, recargar: recargarCalendario } =
         useCalendarioVentas({ supabase, caja, anio, mes })
@@ -70,10 +72,9 @@ export default function CajaMayorPage() {
         recargarCalendario()
     }, [bloques, recargarCalendario])
 
-    useEffect(() => {
-        const total = bloques.reduce((s, b) => s + Number(b.total || 0), 0)
+    const handleTotalChange = useCallback((total) => {
         setTotalDia(total)
-    }, [bloques])
+    }, [])
 
     if (loadingCaja) {
         return <div className="min-h-screen flex items-center justify-center"><p className="text-gray-500">Cargando...</p></div>
@@ -92,6 +93,7 @@ export default function CajaMayorPage() {
                 onAbrirStock={() => setModalStock(true)}
                 onAbrirCerrar={() => setModalCerrar(true)}
                 onAbrirCalendario={() => setModalCalendario(true)}
+                onAbrirCatalogo={() => setModalCatalogo(true)}
                 estadoGuardado={estadoGuardado}
             />
             <main className="p-2">
@@ -108,6 +110,8 @@ export default function CajaMayorPage() {
                         caja={caja}
                         fecha={fecha}
                         disabled={loading || loadingCat}
+                        onNecesitaMas={() => generarMasBloques(20)}
+                        onTotalChange={handleTotalChange}
                     />
                 )}
             </main>
@@ -128,6 +132,12 @@ export default function CajaMayorPage() {
                 catalogo={catalogo}
                 stockHook={stockHook}
                 totalDia={totalDia}
+            />
+
+            <ModalCatalogo
+                open={modalCatalogo}
+                onClose={() => setModalCatalogo(false)}
+                catalogo={catalogo}
             />
 
             <CalendarioConPuntos

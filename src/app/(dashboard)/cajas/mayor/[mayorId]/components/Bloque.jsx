@@ -19,6 +19,7 @@ function mapearLinea(existente, idx, catalogo) {
 function Bloque({
     bloque, lineas, catalogo, sync, colorIdx, disabled,
     colorTotal, onDragStartTotal, onDropTotal, onClickTotal,
+    onTotalChange,
 }) {
     const [pagado, setPagado] = useState(bloque.pagado ?? '')
     const [vendidoA, setVendidoA] = useState(bloque.vendido_a ?? '')
@@ -33,6 +34,9 @@ function Bloque({
     const ticketIdRef = useRef(bloque.ticket_id)
     ticketIdRef.current = bloque.ticket_id
 
+    // ⬇️ totalBloque ANTES de los useEffect que lo usan
+    const totalBloque = localLineas.reduce((s, l) => s + Number(l.total || 0), 0)
+
     useEffect(() => {
         const len = (lineas || []).length
         if (lineasLenRef.current !== len) {
@@ -42,6 +46,10 @@ function Bloque({
             setLocalLineas(inicial)
         }
     }, [lineas, catalogo])
+
+    useEffect(() => {
+        onTotalChange?.(bloque.numero_bloque, totalBloque)
+    }, [totalBloque, bloque.numero_bloque, onTotalChange])
 
     useEffect(() => {
         setPagado(bloque.pagado ?? '')
@@ -66,30 +74,35 @@ function Bloque({
 
         setLocalLineas(nuevas)
 
-        if (catActual) {
+        const lineaVacia = !catActual || unidades === 0
+        if (lineaVacia) {
+            const hayOtrasLineas = localLineas.some((l, i) => i !== idx && l.codigo && (parseInt(l.unidades) || 0) > 0)
+            sync.borrar(ticketIdRef.current, idx, bloque.numero_bloque, {
+                esCabecera: idx === 0,
+                hayOtrasLineas,
+            })
+        } else {
             sync.encolar(ticketIdRef.current, idx, {
                 codigo: nuevas[idx].codigo,
                 unidades,
                 precio_unitario: precio,
                 total: unidades * precio,
-            })
+            }, bloque.numero_bloque)
         }
     }
 
     const guardarPagado = (valor) => {
         setPagado(valor)
-        const totalBloque = localLineas.reduce((s, l) => s + Number(l.total || 0), 0)
         const pagadoNum = valor === '' ? null : parseFloat(valor)
         const cambio = pagadoNum !== null ? pagadoNum - totalBloque : null
-        sync.encolar(ticketIdRef.current, 0, { pagado: pagadoNum, cambio })
+        sync.encolar(ticketIdRef.current, 0, { pagado: pagadoNum, cambio }, bloque.numero_bloque)
     }
 
     const guardarVendidoA = (valor) => {
         setVendidoA(valor)
-        sync.encolar(ticketIdRef.current, 0, { vendido_a: valor || null })
+        sync.encolar(ticketIdRef.current, 0, { vendido_a: valor || null }, bloque.numero_bloque)
     }
 
-    const totalBloque = localLineas.reduce((s, l) => s + Number(l.total || 0), 0)
     const cambio = pagado !== '' ? Number(pagado) - totalBloque : null
     const bgColor = colorIdx === 0 ? 'bg-white' : 'bg-violet-200'
     const borderLeft = colorIdx === 0 ? 'border-l-4 border-l-blue-600' : 'border-l-4 border-l-orange-500'
